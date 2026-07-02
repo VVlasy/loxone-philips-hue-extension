@@ -1,99 +1,110 @@
 # LoxoneHueBridge
 
-A C# .NET application that bridges Loxone NAT (CAN Bus) protocol to Philips Hue Bridge, enabling control of Hue lights from Loxone devices.
+A C# .NET application that **emulates a Loxone Tree Extension** so that Philips
+Hue lights appear in the Loxone Miniserver as native Tree RGBW lamps. The
+Miniserver controls the (virtual) lamps; the bridge translates those commands
+into Philips Hue API calls. Control flows **Loxone → Hue**.
+
+The end goal is a Raspberry Pi appliance with a USB‑CAN adapter tapped onto a
+Loxone Tree branch, making Hue bulbs usable in Loxone Config exactly like Loxone
+hardware — rooms, scenes, schedules, and logic, with no cloud round‑trip.
+
+> **Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) first.** It is the
+> authoritative description of the design. This README is the operational quick
+> start.
+
+## How it works
+
+```
+Loxone Miniserver
+      │  NAT command on the Tree bus (RGBW)
+      ▼
+USB-CAN adapter ──► WaveshareSerialCan ──► TreeExtension → RgbwDimmerTreeDevice
+                                                      │  ValueChanged(r,g,b,w)
+                                                      ▼
+                                     LoxoneLinkService ──► HueService ──► Hue Bridge ──► bulb
+```
+
+- The Miniserver sees an emulated **Tree Extension** with RGBW **Tree devices**
+  behind it — it never learns they are Hue lights.
+- Each emulated device is bound at creation to one Hue light `Guid`; when the
+  Miniserver sets its color, the bound light is updated via HueApi.
+- The NAT protocol, device state machine, and **AES authorization** are provided
+  by the sibling [`loxone-link-dotnet`](#dependency-loxone-link-dotnet) library.
 
 ## Features
 
-✅ **Implemented:**
-- ✅ CAN Bus listener with SocketCAN support (mock mode for development/Windows)
-- ✅ Loxone NAT protocol parser (supports digital, analog, and RGBW commands)
-- ✅ Philips Hue Bridge integration with discovery and pairing
-- ✅ Configurable device mappings (NAT device ID → Hue light/group/scene)
-- ✅ Web-based dashboard with real-time status updates
-- ✅ RESTful API for status and control
-- ✅ Structured logging with Serilog (console + file)
-- ✅ Background services for CAN monitoring and Hue management
-- ✅ Configuration via appsettings.json with hot-reload support
-- ✅ Pairing/Unpairing UI pages
+**Working:**
+- Emulated Tree Extension + RGBW Tree devices (via `loxone-link-dotnet`)
+- Philips Hue integration (discovery, pairing, light/group/scene control) via HueApi
+- Automatic provisioning: one emulated Loxone device per Hue light
+- Configurable, hot‑reloadable mappings (`mappings.json`)
+- Web dashboard: status, pairing, mappings, settings, live logs (SignalR)
+- Structured logging (Serilog: console + rolling file)
+- USB‑CAN backend (`WaveshareSerialCan`) + mock mode for development
 
-🚧 **In Progress:**
-- Mappings management interface
-- TailwindCSS styling
-- Loxone connection
-- Manual setup
-- Tests
-- Pairing auto retry for the 30 seconds when pressing pair, 
+**Not done yet** (see [`docs/ARCHITECTURE.md §9`](docs/ARCHITECTURE.md#9-known-gaps)):
+- Config surface for the Miniserver AES key material (required for FW 10.3+)
+- White (W) channel forwarding to Hue
+- Per‑device Tree branch selection (currently hardcoded to `Right`)
+- `loxone-link-dotnet` as a proper git submodule
+- Docker image / systemd packaging / tests
 
-📋 **Planned:**
-- Mock mode for testing without real hardware
-- Unit tests with recorded CAN dumps
-- Docker deployment
-- Raspberry Pi systemd service
-- Metrics endpoint for monitoring
+## Dependency: `loxone-link-dotnet`
 
-## Architecture
+This solution depends on the sibling library `loxone-link-dotnet`, referenced by
+relative path. **It must be checked out next to this repo** or the build fails:
 
 ```
-┌─────────────────┐    ┌────────────────────┐    ┌─────────────────┐
-│   Loxone NAT    │    │  LoxoneHueBridge   │    │  Philips Hue    │
-│   (CAN Bus)     │───▶│                    │───▶│    Bridge       │
-│                 │    │  Core Services     │    │                 │
-└─────────────────┘    │  - CanListener     │    └─────────────────┘
-                       │  - NatParser       │
-                       │  - MappingService  │
-                       │  - HueService      │
-                       └────────────────────┘
-                                 ▲
-                                 │
-                       ┌────────────────────┐
-                       │    Web Interface   │
-                       │  - Dashboard       │
-                       │  - Pairing         │
-                       │  - Mappings        │
-                       │  - Logs            │
-                       └────────────────────┘
+<parent>/
+├── loxone-link-dotnet/            # required sibling checkout
+└── loxone-philips-hue-extension/  # this repo
 ```
 
-## Getting Started
+```xml
+<!-- LoxoneHueBridge.Core.csproj -->
+<ProjectReference Include="..\..\loxone-link-dotnet\loxone-link-dotnet\loxone-link-dotnet.csproj" />
+```
+
+Until it is wired as a git submodule, clone it manually:
+
+```bash
+git clone <loxone-link-dotnet-url>   # as a sibling of this repository
+```
+
+## Getting started
 
 ### Prerequisites
 
-- .NET 8 SDK
-- For production: Linux system with SocketCAN support
-- Philips Hue Bridge on the same network
+- .NET 9 SDK (the library targets .NET 8; both restore together)
+- A USB‑CAN adapter (Waveshare USB‑CAN) for real hardware — or use mock mode
+- A Philips Hue Bridge on the same network
+- For a real Miniserver on firmware 10.3+: the correct Loxone AES key material
+  (extracted from hardware you own)
 
-### Development Setup
+### Build & run
 
-1. **Clone the repository:**
-   ```bash
-   git clone https://github.com/your-repo/loxone-philips-hue-extension.git
-   cd loxone-philips-hue-extension
-   ```
+```bash
+git clone <loxone-link-dotnet-url>              # sibling dependency (see above)
+git clone <this-repo-url>
+cd loxone-philips-hue-extension
+dotnet build LoxoneHueBridge.sln
+cd LoxoneHueBridge.Web
+dotnet run
+```
 
-2. **Build the solution:**
-   ```bash
-   dotnet build LoxoneHueBridge.sln
-   ```
-
-3. **Run in development mode:**
-   ```bash
-   cd LoxoneHueBridge.Web
-   dotnet run
-   ```
-
-4. **Open the dashboard:**
-   Navigate to `http://localhost:5000` (or the URL shown in the console)
+Open the dashboard at the URL printed on the console (e.g. `http://localhost:5000`).
 
 ### Configuration
 
-The application uses `appsettings.json` for configuration:
+`appsettings.json` (operational values live under `LoxoneHueBridge`):
 
 ```json
 {
   "LoxoneHueBridge": {
-    "CanInterface": "can0",
+    "CanInterface": "/dev/ttyUSB0",
     "CanBitrate": 125000,
-    "MockMode": true,
+    "MockMode": false,
     "HueBridge": {
       "AutoDiscover": true,
       "ManualIpAddress": null,
@@ -109,108 +120,80 @@ The application uses `appsettings.json` for configuration:
 }
 ```
 
-### Device Mappings
+- **`CanInterface` is a serial port**, not a `can0` network device — the backend
+  is `WaveshareSerialCan` (USB‑CAN over serial), e.g. `COM5` on Windows or
+  `/dev/ttyUSB0` on the Pi.
+- **`MockMode: true`** runs without hardware for UI/Hue development.
+- **Never commit real Hue credentials.** Keep `AppKey` / bridge IP out of source
+  control (user secrets or environment). If a key was committed, rotate it on the
+  bridge.
 
-Map NAT devices to Hue targets using the `mappings.json` file:
+### Mappings
 
-```json
-[
-  {
-    "NatDeviceId": 1,
-    "HueTargetId": "light-id-1",
-    "HueTargetType": "light",
-    "MappingType": "digital",
-    "Options": {
-      "Description": "Living room main light"
-    }
-  }
-]
-```
+Mappings bind an emulated extension/device serial to a Hue target and are stored
+in `mappings.json`. They are normally created automatically by
+`AutoMappingService` when the Hue bridge connects (one emulated Loxone device per
+bulb). You can also edit them via the web UI.
 
-**Mapping Types:**
-- `digital`: On/Off control
-- `analog`: Brightness control (0-100%)
-- `rgbw`: Color control (Red, Green, Blue, White)
-
-**Target Types:**
-- `light`: Individual Hue light
-- `group`: Hue room/zone
-- `scene`: Hue scene
-
-## API Endpoints
+## Web API
 
 ### Status
-- `GET /api/status` - Overall system status
-- `GET /api/status/can` - CAN Bus status
-- `GET /api/status/hue` - Hue Bridge status
+- `GET /api/status` — overall system status
+- `GET /api/status/can` — CAN / link status
+- `GET /api/status/hue` — Hue Bridge status
 
-### Hue Control
-- `POST /api/hue/discover` - Discover Hue Bridge
-- `POST /api/hue/pair` - Pair with Hue Bridge
-- `GET /api/hue/lights` - Get all lights
-- `GET /api/hue/groups` - Get all groups
-- `GET /api/hue/scenes` - Get all scenes
+### Hue
+- `POST /api/hue/discover` — discover Hue Bridge
+- `POST /api/hue/pair` — pair with Hue Bridge
+- `GET /api/hue/lights` / `groups` / `scenes`
 
-## Production Deployment
+## Raspberry Pi deployment
 
-### Raspberry Pi Setup
+1. Install the .NET 9 ASP.NET Core runtime.
+2. Plug in the USB‑CAN adapter and note its serial device (e.g. `/dev/ttyUSB0`);
+   set `CanInterface` accordingly. (No SocketCAN / `ip link` setup is needed —
+   this backend is serial, not kernel CAN.)
+3. Physically tap the adapter onto a Loxone **Tree** branch; the emulated
+   extension must sit at the end of the branch (see the protocol doc).
+4. Provide the Miniserver AES key material (required on FW 10.3+).
+5. Publish and run under systemd:
 
-1. **Install .NET 8 Runtime:**
-   ```bash
-   curl -sSL https://dot.net/v1/dotnet-install.sh | bash /dev/stdin --channel 8.0 --runtime aspnetcore
-   ```
+```bash
+dotnet publish LoxoneHueBridge.Web -c Release -r linux-arm64 --self-contained
+```
 
-2. **Setup CAN Interface:**
-   ```bash
-   sudo modprobe can
-   sudo modprobe can_raw
-   sudo ip link set can0 type can bitrate 125000
-   sudo ip link set up can0
-   ```
+```ini
+[Unit]
+Description=LoxoneHueBridge
+After=network.target
 
-3. **Deploy Application:**
-   ```bash
-   # Publish self-contained for ARM64
-   dotnet publish LoxoneHueBridge.Web -c Release -r linux-arm64 --self-contained
-   
-   # Copy to target directory
-   sudo cp -r bin/Release/net8.0/linux-arm64/publish/* /opt/loxone-hue-bridge/
-   ```
+[Service]
+Type=notify
+ExecStart=/opt/loxone-hue-bridge/LoxoneHueBridge.Web
+Restart=always
+RestartSec=30
+User=pi
+Environment=ASPNETCORE_ENVIRONMENT=Production
+WorkingDirectory=/opt/loxone-hue-bridge
 
-4. **Create systemd service:**
-   ```ini
-   [Unit]
-   Description=LoxoneHueBridge
-   After=network.target
-   
-   [Service]
-   Type=notify
-   ExecStart=/opt/loxone-hue-bridge/LoxoneHueBridge.Web
-   Restart=always
-   RestartSec=30
-   User=pi
-   Environment=ASPNETCORE_ENVIRONMENT=Production
-   WorkingDirectory=/opt/loxone-hue-bridge
-   
-   [Install]
-   WantedBy=multi-user.target
-   ```
+[Install]
+WantedBy=multi-user.target
+```
 
-## Contributing
+## Documentation
 
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Add tests if applicable
-5. Submit a pull request
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — authoritative design (start here)
+- [`docs/LoxoneLinkNATProtocol.md`](docs/LoxoneLinkNATProtocol.md) — NAT protocol spec
+- `docs/LoxoneLink.py` — reference protocol implementation
+- `docs/Hue CLIP API.html`, `docs/Q42.HueApi-README.md` — Hue API reference
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+MIT — see [LICENSE](LICENSE).
 
 ## Acknowledgments
 
-- [HueApi](https://github.com/michielpost/HueApi) - Modern Philips Hue API library
-- [SocketCANSharp](https://github.com/derek-will/SocketCANSharp) - .NET SocketCAN implementation
-- [Serilog](https://serilog.net/) - Structured logging library
-- Loxone documentation for NAT protocol specifications
+- [`loxone-link-dotnet`](../loxone-link-dotnet) — NAT protocol + Tree device emulation
+- [HueApi](https://github.com/michielpost/HueApi) — Philips Hue API library
+- [sarnau / Inside‑The‑Loxone‑Miniserver](https://github.com/sarnau/Inside-The-Loxone-Miniserver) — protocol and key‑extraction research
+- [Serilog](https://serilog.net/) — structured logging
