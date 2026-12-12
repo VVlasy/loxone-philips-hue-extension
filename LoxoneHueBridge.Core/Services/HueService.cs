@@ -244,7 +244,7 @@ public class HueService : IHueService
 
         try
         {
-            var lights = await _client.GetLightsAsync();
+            var lights = await _client.Light.GetAllAsync();
             _logger.LogDebug("Retrieved {Count} lights from bridge", lights.Data.Count());
             return lights.Data;
         }
@@ -265,7 +265,7 @@ public class HueService : IHueService
 
         try
         {
-            var groups = await _client.GetGroupedLightsAsync();
+            var groups = await _client.GroupedLight.GetAllAsync();
             _logger.LogDebug("Retrieved {Count} groups from bridge", groups.Data.Count());
             return groups.Data;
         }
@@ -286,7 +286,7 @@ public class HueService : IHueService
 
         try
         {
-            var scenes = await _client.GetScenesAsync();
+            var scenes = await _client.Scene.GetAllAsync();
             _logger.LogDebug("Retrieved {Count} scenes from bridge", scenes.Data.Count());
             return scenes.Data;
         }
@@ -322,7 +322,7 @@ public class HueService : IHueService
                 updateLight = new UpdateLight().TurnOff();
             }
 
-            await _client.UpdateLightAsync(lightId, updateLight);
+            await _client.Light.UpdateAsync(lightId, updateLight);
             _logger.LogDebug("Set light {LightId} state: On={On}, Brightness={Brightness}", lightId, on, brightness);
             return true;
         }
@@ -352,7 +352,7 @@ public class HueService : IHueService
                 updateLight.SetBrightness(brightness.Value / 254.0 * 100.0); // Convert from 0-254 to 0-100
             }
 
-            await _client.UpdateLightAsync(lightId, updateLight);
+            await _client.Light.UpdateAsync(lightId, updateLight);
             _logger.LogDebug("Set light {LightId} color: R={Red}, G={Green}, B={Blue}, Brightness={Brightness}", 
                 lightId, red, green, blue, brightness);
             return true;
@@ -389,7 +389,7 @@ public class HueService : IHueService
                 updateGroupedLight = new UpdateGroupedLight().TurnOff();
             }
 
-            await _client.UpdateGroupedLightAsync(groupId, updateGroupedLight);
+            await _client.GroupedLight.UpdateAsync(groupId, updateGroupedLight);
             _logger.LogDebug("Set group {GroupId} state: On={On}, Brightness={Brightness}", groupId, on, brightness);
             return true;
         }
@@ -412,7 +412,7 @@ public class HueService : IHueService
         {
             var updateScene = new UpdateScene();
             updateScene.Actions.Add(new SceneAction { Action = new LightAction().TurnOn(), Target = new ResourceIdentifier() });
-            await _client.UpdateSceneAsync(sceneId, updateScene);
+            await _client.Scene.UpdateAsync(sceneId, updateScene);
             _logger.LogDebug("Activated scene {SceneId}", sceneId);
             return true;
         }
