@@ -26,14 +26,14 @@ jobs:
       run:
         working-directory: loxone-philips-hue-extension
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           path: loxone-philips-hue-extension
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           repository: VVlasy/loxone-link-dotnet
           path: loxone-link-dotnet
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 9.0.x
       - run: dotnet restore LoxoneHueBridge.sln
