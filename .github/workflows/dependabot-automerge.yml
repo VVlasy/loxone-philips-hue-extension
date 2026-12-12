@@ -3,12 +3,15 @@ name: Dependabot auto-merge
 # Squash-merges a Dependabot PR once every gate workflow below succeeded on its
 # head commit. Grouped major updates (branch name contains "-major") and single
 # PRs that jump a major version are left open for review.
-# Note: a merge made with GITHUB_TOKEN does not start push-triggered workflows,
-# so merging does not deploy anything by itself.
+# Gate: the "Tests" workflow (build + LoxoneHueBridge.Tests).
+# There is no deploy target yet (no image, release or service workflow), so
+# nothing is dispatched after the merge. When one is added, dispatch it after
+# the Merge step: a merge made with GITHUB_TOKEN does not start push-triggered
+# workflows.
 
 on:
   workflow_run:
-    workflows: ["Dependency CI"]
+    workflows: ["Tests"]
     types: [completed]
 
 permissions:
@@ -48,7 +51,7 @@ jobs:
           if [ -n "$from" ] && [ -n "$to" ] && [ "$from" != "$to" ]; then
             echo "Major jump in '$title'; leaving it for review."; exit 0
           fi
-          for wf in "Dependency CI"; do
+          for wf in "Tests"; do
             c=$(gh api "repos/$REPO/actions/runs?head_sha=$SHA&event=pull_request&per_page=50" \
               --jq "[.workflow_runs[] | select(.name==\"$wf\")] | sort_by(.created_at) | last | .conclusion // \"missing\"")
             echo "$wf: $c"

@@ -58,22 +58,25 @@ A C# .NET application that bridges Loxone NAT (CAN Bus) protocol to Philips Hue 
 
 ### Prerequisites
 
-- .NET 8 SDK
+- .NET 9 SDK
 - For production: Linux system with SocketCAN support
 - Philips Hue Bridge on the same network
 
 ### Development Setup
 
-1. **Clone the repository:**
+1. **Clone this repository and loxone-link-dotnet side by side** (Core references `../loxone-link-dotnet` as a project):
    ```bash
-   git clone https://github.com/your-repo/loxone-philips-hue-extension.git
+   git clone https://github.com/VVlasy/loxone-philips-hue-extension.git
+   git clone https://github.com/VVlasy/loxone-link-dotnet.git
    cd loxone-philips-hue-extension
    ```
 
-2. **Build the solution:**
+2. **Build the solution and run the tests:**
    ```bash
    dotnet build LoxoneHueBridge.sln
+   dotnet test LoxoneHueBridge.sln
    ```
+   CI runs the same on every pull request (`.github/workflows/tests.yml`).
 
 3. **Run in development mode:**
    ```bash

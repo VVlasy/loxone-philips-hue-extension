@@ -8,6 +8,7 @@ updates:
     directories:
       - "/LoxoneHueBridge.Core"
       - "/LoxoneHueBridge.Web"
+      - "/LoxoneHueBridge.Tests"
     schedule:
       interval: weekly
       day: monday

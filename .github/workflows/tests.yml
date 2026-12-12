@@ -1,0 +1,41 @@
+name: Tests
+
+# Builds the solution and runs LoxoneHueBridge.Tests on every PR and on main.
+# This is also the gate for Dependabot auto-merge (dependabot-automerge.yml).
+#
+# LoxoneHueBridge.Core references ../../loxone-link-dotnet/loxone-link-dotnet
+# as a project, so the two repositories are checked out side by side, the same
+# layout as a local clone.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: loxone-philips-hue-extension
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: loxone-philips-hue-extension
+      - uses: actions/checkout@v5
+        with:
+          repository: VVlasy/loxone-link-dotnet
+          path: loxone-link-dotnet
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 9.0.x
+      - run: dotnet restore LoxoneHueBridge.sln
+      - run: dotnet build LoxoneHueBridge.sln --no-restore -c Release
+      - run: dotnet test LoxoneHueBridge.sln --no-build -c Release --logger "console;verbosity=normal"
